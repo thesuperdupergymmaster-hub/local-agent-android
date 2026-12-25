@@ -539,7 +539,7 @@ class MainActivity : Activity() {
 
     private fun editField(hintText: String) = EditText(this).apply {
         hint = hintText
-        singleLine = true
+        setSingleLine(true)
         textSize = 14f
         setPadding(dp(10), dp(6), dp(10), dp(6))
     }
