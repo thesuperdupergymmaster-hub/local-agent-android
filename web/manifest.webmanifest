@@ -1,0 +1,10 @@
+{
+  "name": "Local Agent",
+  "short_name": "Local Agent",
+  "description": "Private local-model chat and coding agent",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f3f5f8",
+  "theme_color": "#111827",
+  "icons": []
+}

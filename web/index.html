@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#111827">
+    <meta name="description" content="Private local-model chat and coding agent for your browser.">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="stylesheet" href="./styles.css">
+    <title>Local Agent</title>
+  </head>
+  <body>
+    <main class="app">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">PRIVATE BY DESIGN</p>
+          <h1>Local Agent</h1>
+        </div>
+        <span id="connectionBadge" class="badge">Ready</span>
+      </header>
+
+      <nav class="mode-switch" aria-label="App mode">
+        <button id="assistantTab" class="mode-tab" type="button" aria-selected="false">Assistant</button>
+        <button id="chatTab" class="mode-tab active" type="button" aria-selected="true">Chat &amp; code</button>
+        <button id="roomTab" class="mode-tab" type="button" aria-selected="false">Agents</button>
+        <button id="instructorTab" class="mode-tab" type="button" aria-selected="false">Instructor</button>
+        <button id="securityTab" class="mode-tab" type="button" aria-selected="false">Scanner</button>
+      </nav>
+
+      <section class="settings panel" aria-label="Model settings">
+        <details class="quick-start">
+          <summary>Quick start</summary>
+          <ol>
+            <li>Choose a backend and add a downloaded model in the local model library.</li>
+            <li>Use .task models in-browser or connect GGUF models through llama.cpp.</li>
+            <li>Choose <strong>Assistant</strong>, <strong>Chat &amp; code</strong>, <strong>Agents</strong>, or <strong>Instructor</strong>.</li>
+          </ol>
+          <p>For coding, choose a project folder. Every proposed file change waits for your approval.</p>
+        </details>
+        <label>
+          Model backend
+          <select id="backend">
+            <option value="ollama">Ollama server</option>
+            <option value="llama">llama.cpp server (GGUF)</option>
+            <option value="mediapipe">On-device MediaPipe (.task)</option>
+          </select>
+        </label>
+        <label id="endpointGroup">
+          Local server URL
+          <input id="endpoint" type="url" value="http://127.0.0.1:11434" inputmode="url" autocomplete="url">
+        </label>
+        <label id="modelGroup">
+          Model name
+          <input id="model" type="text" value="qwen2.5-coder:7b" autocomplete="off">
+        </label>
+        <div class="backend-footer">
+          <p id="backendHelp" class="help"></p>
+          <button id="testConnection" class="secondary" type="button">Test connection</button>
+        </div>
+      </section>
+
+      <section class="local-models panel" aria-label="Local model library">
+        <div class="workspace-heading">
+          <div>
+            <h2>Local model library</h2>
+            <p class="muted">Add downloaded .task or .gguf models from this device.</p>
+          </div>
+          <button id="addLocalModels" class="secondary" type="button">Add models</button>
+        </div>
+        <input id="localModelFiles" type="file" accept=".task,.gguf,application/octet-stream" multiple hidden>
+        <div id="localModelList" class="local-model-list">
+          <p id="noLocalModels" class="model-empty">No local models added yet.</p>
+        </div>
+        <p class="model-note">.task models run in this browser. GGUF files need a local llama.cpp server started with the model; the browser can’t pass a file directly to the server.</p>
+      </section>
+
+      <section id="workspace" class="workspace panel">
+        <div class="workspace-heading">
+          <div>
+            <h2>Project files</h2>
+            <p id="workspaceStatus" class="muted">No project folder selected</p>
+          </div>
+          <button id="chooseFolder" class="secondary" type="button">Choose folder</button>
+        </div>
+        <input id="folderInput" type="file" webkitdirectory multiple hidden>
+      </section>
+
+      <div id="proposal" class="proposal" hidden>
+        <div class="proposal-heading">
+          <strong id="proposalPath"></strong>
+          <span>Review before applying</span>
+        </div>
+        <pre id="proposalContent"></pre>
+        <div class="proposal-actions">
+          <button id="discardEdit" class="secondary" type="button">Discard</button>
+          <button id="applyEdit" type="button">Apply change</button>
+        </div>
+      </div>
+
+      <section id="agentRoom" class="room panel" aria-label="Agent chat room" hidden>
+        <div class="room-heading">
+          <div>
+            <h2>Agent room</h2>
+            <p class="muted">Connect the General Assistant and Security Agent, plus up to 10 configurable seats. The General Assistant can propose approved edits to agent code in your selected project.</p>
+          </div>
+          <span id="roomCount" class="badge">0 / 12 connected</span>
+        </div>
+        <h3 class="room-subheading">Built-in agents</h3>
+        <div id="builtInAgentSlots" class="built-in-agent-slots"></div>
+        <h3 class="room-subheading">Configurable seats</h3>
+        <div id="agentSlots" class="agent-slots"></div>
+        <div id="roomChat" class="room-chat" aria-live="polite">
+          <p class="room-empty">Connect agents to start a shared conversation.</p>
+        </div>
+        <form id="roomComposer" class="composer room-composer">
+          <textarea id="roomPrompt" rows="2" placeholder="Send a message to the room" required></textarea>
+          <button id="roomSend" type="submit">Send to room</button>
+        </form>
+      </section>
+
+      <section id="assistantRoom" class="assistant panel" aria-label="Assistant chat" hidden>
+        <aside class="assistant-sidebar">
+          <button id="newAssistantChat" class="secondary new-chat" type="button">＋ New chat</button>
+          <p class="sidebar-label">Recent chats</p>
+          <div id="assistantConversationList" class="conversation-list"></div>
+          <p class="sidebar-note">Chats are saved in this browser.</p>
+        </aside>
+        <div class="assistant-main">
+          <div id="assistantMessages" class="assistant-messages" aria-live="polite"></div>
+          <div id="assistantAttachments" class="attachment-list" hidden></div>
+          <form id="assistantComposer" class="assistant-composer">
+            <textarea id="assistantPrompt" rows="2" placeholder="Message the assistant…" required></textarea>
+            <div class="assistant-actions">
+              <div class="assistant-tools">
+                <button id="attachFiles" class="secondary" type="button">＋ Attach</button>
+                <label class="search-toggle">
+                  <input id="webSearch" type="checkbox">
+                  Search Wikipedia
+                </label>
+                <input id="assistantFiles" type="file" accept="image/*,.txt,.md,.csv,.json,.html,.xml,.js,.ts,.py,.kt,.java,.css,.yaml,.yml,.toml,.log" multiple hidden>
+              </div>
+              <button id="assistantSend" type="submit">Send</button>
+            </div>
+          </form>
+          <p class="assistant-disclaimer">Chats and text attachments stay in this browser. Search queries go to Wikipedia. Images need a vision-capable model: Ollama/llama.cpp vision models or a multimodal MediaPipe .task model.</p>
+        </div>
+      </section>
+
+      <section id="securityRoom" class="security panel" aria-label="On-device file scanner" hidden>
+        <div class="security-heading">
+          <div>
+            <h2>On-device file scanner</h2>
+            <p class="muted">Select files for local static checks. Files are not uploaded or executed.</p>
+          </div>
+          <span class="badge">Local only</span>
+        </div>
+        <div class="security-actions">
+          <button id="selectScanFiles" class="secondary" type="button">Select files</button>
+          <button id="runSecurityScan" type="button" disabled>Scan selected files</button>
+          <input id="securityFiles" type="file" multiple hidden>
+        </div>
+        <p id="securityFileStatus" class="muted">No files selected</p>
+        <div id="securityFileList" class="security-file-list"></div>
+        <div id="securityResults" class="security-results" aria-live="polite"></div>
+        <button id="askAssistantAboutScan" class="secondary" type="button" disabled>Explain results with Security Agent</button>
+        <section class="security-agent" aria-label="Separate security agent">
+          <div class="security-agent-heading">
+            <div>
+              <h3>Security Agent</h3>
+              <p class="muted">Separate role and conversation from the general Assistant; uses the selected local model connection.</p>
+            </div>
+          </div>
+          <div id="securityAgentMessages" class="security-agent-messages" aria-live="polite">
+            <p class="security-agent-welcome">Ask for a scan or for help understanding the latest report.</p>
+          </div>
+          <form id="securityAgentComposer" class="security-agent-composer">
+            <textarea id="securityAgentPrompt" rows="2" placeholder="Ask the Security Agent…" required></textarea>
+            <button id="securityAgentSend" type="submit">Send</button>
+          </form>
+        </section>
+        <div class="security-limits">
+          <strong>Important:</strong> This is a lightweight offline scanner, not a replacement for a full antivirus engine.
+          It checks a built-in test signature, file metadata, and a few suspicious text patterns (up to 25 MB per file).
+          “No known indicators” does not mean a file is safe; archives are not unpacked and unknown malware can be missed.
+        </div>
+      </section>
+
+      <section id="instructorRoom" class="instructor panel" aria-label="Instructor room" hidden>
+        <div class="instructor-heading">
+          <div>
+            <h2>Instructor room</h2>
+            <p class="muted">Describe what you need. Review the generated content, then download it with your chosen extension.</p>
+          </div>
+        </div>
+        <form id="instructorForm" class="instructor-form">
+          <label>
+            Instructions
+            <textarea id="instructorPrompt" rows="6" placeholder="Explain what the file should contain, its purpose, and any requirements." required></textarea>
+          </label>
+          <div class="file-details">
+            <label>
+              File name
+              <input id="outputName" type="text" value="generated-file" maxlength="100" required>
+            </label>
+            <label>
+              Extension
+              <input id="outputExtension" type="text" value="txt" maxlength="32" placeholder="py, md, json…" required>
+            </label>
+          </div>
+          <p class="help">Text-based formats can use any extension. Binary formats (such as .png or .docx) need a separate converter to produce valid binary files.</p>
+          <button id="generateFile" type="submit">Generate file</button>
+        </form>
+        <div id="instructorOutput" class="instructor-output" hidden>
+          <div class="output-heading">
+            <strong id="outputLabel"></strong>
+            <button id="downloadFile" class="secondary" type="button">Download file</button>
+          </div>
+          <label for="outputContent">Review or edit the generated content</label>
+          <textarea id="outputContent" class="output-content" rows="14" spellcheck="false"></textarea>
+        </div>
+      </section>
+
+      <section id="chatView" class="conversation panel" aria-label="Conversation">
+        <div id="chat" class="chat" aria-live="polite">
+          <div class="welcome">
+            <h2>Chat and code with local models</h2>
+            <p>Pick a backend and connect a project folder. File changes are always shown for your approval first.</p>
+          </div>
+        </div>
+        <form id="composer" class="composer">
+          <textarea id="prompt" rows="2" placeholder="Ask a question or describe a coding task" required></textarea>
+          <button id="send" type="submit">Send</button>
+        </form>
+      </section>
+      <p class="privacy-note">Prompts stay in this browser and go only to the local backend you choose.</p>
+    </main>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
