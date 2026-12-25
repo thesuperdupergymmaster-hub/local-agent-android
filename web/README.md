@@ -9,8 +9,11 @@ python3 -m http.server 8000
 ```
 
 Open `http://localhost:8000` on the same device, or use an HTTPS deployment. The app can be installed from the browser as a PWA. No app server or package build is needed.
+The **Install on Android** button downloads the latest APK from this project's private GitHub release; after downloading, open the APK and approve Android's install prompt.
 
 Use **Assistant**, **Chat & code**, **Agents**, and **Instructor** tabs to switch between workspaces. The **Quick start** panel explains the setup, and **Test connection** checks the selected local server before you start chatting.
+
+The **Install on Android** button downloads the latest APK from the private GitHub release. Sign in to the repository account, open the downloaded APK on Android, and approve the install prompt. Android may ask you to allow installs from the browser or file manager.
 
 ## Model backends
 

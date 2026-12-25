@@ -1,4 +1,4 @@
-const CACHE = "local-agent-web-v10";
+const CACHE = "local-agent-web-v11";
 const ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./scanner.js", "./manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
